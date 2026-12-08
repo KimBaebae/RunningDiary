@@ -18,8 +18,8 @@
 
 ## 권위 출처
 
-네이밍/생성 규칙의 단일 진실 소스는 `feature-respec-tc` 스킬(`.claude/skills/feature-respec-tc/SKILL.md`)이다.
-관련 컨벤션: `.claude/rules/testing-convention.md`, `.claude/rules/phases/`(phase-a/b/c).
+네이밍/생성 규칙의 단일 진실 소스는 `feature-respec-tc` 스킬(`.agents/skills/feature-respec-tc/SKILL.md`)이다.
+관련 컨벤션: `docs/engineering/rules/testing-convention.md`, `docs/engineering/rules/phases/`(phase-a/b/c).
 
 ## 기존 기록 서버 전송
 
