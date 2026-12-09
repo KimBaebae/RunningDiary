@@ -64,9 +64,9 @@ struct SettingsFeature {
 
             switch self {
             case .privacyPolicy:
-                return "https://apps.kimhyeji.dev/run-diary/privacy-policy/\(supportedLanguage)/"
+                return "https://khyeji98.github.io/kimhyeji-dev-static/run-diary/privacy-policy/\(supportedLanguage)/"
             case .termsOfService:
-                return "https://apps.kimhyeji.dev/run-diary/use-of-terms/\(supportedLanguage)/"
+                return "https://khyeji98.github.io/kimhyeji-dev-static/run-diary/use-of-terms/\(supportedLanguage)/"
             }
         }
     }
