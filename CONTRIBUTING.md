@@ -19,13 +19,13 @@ Merging integrates code; production delivery is explicitly initiated. Follow `do
 
 ## PR visual evidence
 
-UI or simulator-observable behavior changes require a short recording in the PR body showing the changed interaction and result. Screenshots are supplemental, not a substitute.
+For each changed scenario, put Red (base SHA) and Green (head SHA) side by side in the PR body.
 
-- Upload via the PR editor attachment control and verify playback; do not provide only a local path or commit large video files.
-- Label each clip with its scenario, device/OS and real versus fixture data/server. Do not expose secrets or real user records.
-- For nonvisual changes, mark not applicable and explain why.
-- If recording/upload is blocked, state the reason and remaining action, and keep the affected PR Draft until attachment is complete.
-- This applies equally to Codex, Claude Code and manual PR creation.
+- For static UI changes such as spacing, color or alignment, attach a full-screen image for each version. For UX or flow changes, attach a video on each side showing the interaction through its outcome, including when static UI also changed.
+- Use the same ticket simulator sequentially, device/OS, initial state and data. Label each scenario and its real or fixture data/server. Keep secrets and personal records out of captures.
+- For a new path, show its former entry point and available action on Red. If no counterpart exists, explain that in the Red cell and show the actual new result on Green.
+- Upload using the PR editor. Embed images in the cells. For video use a playable attachment link per cell (optionally with a poster frame). Verify display or playback from the PR. Keep the PR Draft if required evidence is blocked and state the remaining action.
+- For nonvisual changes replace the table with one sentence explaining applicability. These rules apply to manual and agent-created PRs.
 
 ## Review handling and transition
 - Review comments require a proposed solution and user approval before edits/push; existing approval covers the agreed solution.

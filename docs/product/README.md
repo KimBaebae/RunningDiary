@@ -6,6 +6,8 @@
 >
 > RunDiary는 1인 기획·개발 프로젝트로 별도 기획서가 없으므로, 이 문서가 사실상의 기능명세서 역할을 한다.
 
+신규 기능과 수정은 [flow별 명세 구조](flows/README.md)에서 시작한다. 아래 화면 인덱스는 기존 화면별 자료다.
+
 ## 앱 개요
 - **한 줄 정의**: 러닝 일지와 컨디션을 기록·회고하는 iOS 앱. 정량 데이터(HealthKit)와 감성 회고(통증/주법/난이도/메모/날씨)를 결합한다.
 - **아키텍처**: TCA(The Composable Architecture). 각 Feature = `Core/`(Reducer: State·Action·Dependency) + `Views/`(SwiftUI).

@@ -2,6 +2,8 @@
 
 명세-우선 테스트 재작성 워크플로우의 산출물(TC 매트릭스, UI 테스트 케이스 표)을 보관한다.
 
+일반 기능 개발의 동작 정본은 [flow 목록](../product/flows/README.md)과 [module 목록](../modules/README.md)에서 찾는다. 요청별 구현 계획은 [docs/plans](../plans/README.md)에 작성한다.
+
 ## 디렉토리 네이밍 (표준)
 
 - 폴더명은 이슈 타입과 무관하게 **`issue-{이슈번호}`** 로 통일한다.
