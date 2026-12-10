@@ -21,8 +21,8 @@
 ### SettingsItem
 | 항목 | 표시명 | URL |
 |------|--------|-----|
-| `privacyPolicy` | `L10n.settingsPrivacyPolicy` | `https://apps.kimhyeji.dev/run-diary/privacy-policy/{lang}/` |
-| `termsOfService` | `L10n.settingsTermsOfService` | `https://apps.kimhyeji.dev/run-diary/use-of-terms/{lang}/` |
+| `privacyPolicy` | `L10n.settingsPrivacyPolicy` | `https://khyeji98.github.io/kimhyeji-dev-static/run-diary/privacy-policy/{lang}/` |
+| `termsOfService` | `L10n.settingsTermsOfService` | `https://khyeji98.github.io/kimhyeji-dev-static/run-diary/use-of-terms/{lang}/` |
 
 - `{lang}` = 현재 로케일 기준 `ko`/`en`/`ja`(기본 `ko`). (`SettingsFeature.swift:41-58`)
 

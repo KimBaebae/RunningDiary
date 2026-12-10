@@ -22,7 +22,7 @@ struct SettingsFeatureTests {
 
         // Then
         #expect(url.contains("privacy-policy"))
-        #expect(url.hasPrefix("https://apps.kimhyeji.dev/run-diary/"))
+        #expect(url.hasPrefix("https://khyeji98.github.io/kimhyeji-dev-static/run-diary/"))
     }
 
     @Test("이용약관 URL이 올바르게 구성됨")
@@ -35,7 +35,7 @@ struct SettingsFeatureTests {
 
         // Then
         #expect(url.contains("use-of-terms"))
-        #expect(url.hasPrefix("https://apps.kimhyeji.dev/run-diary/"))
+        #expect(url.hasPrefix("https://khyeji98.github.io/kimhyeji-dev-static/run-diary/"))
     }
 
     @Test("언어별 URL 분기 처리 확인")
