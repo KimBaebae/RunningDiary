@@ -1,3 +1,3 @@
-# Git convention
+# Shared project rule
 
-Read and apply `CONTRIBUTING.md` and `docs/engineering/delivery.md` from the repository root. They define the shared main-based integration and manual delivery policy for Codex and Claude Code.
+Read and apply `docs/engineering/rules/git-convention.md` from the repository root.
