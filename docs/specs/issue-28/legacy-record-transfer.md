@@ -1,5 +1,8 @@
 # 기존 기록 서버 전송 (1차)
 
+> 이슈 #28 당시의 설정 기반 전송 기록이다. 현재 앱 진입 정책은 [필수 이관 명세](../../product/flows/legacy-transfer/tech-spec.md)를 따른다.
+
+
 ## 범위
 
 SwiftData의 기존 기록을 로그인한 계정에 사용자가 요청할 때 가져온다. 양방향 수정·삭제 동기화, HealthKit 원본 재조회, 기존 로컬 기록 삭제는 포함하지 않는다. SwiftData 모델·스키마·MigrationPlan은 바꾸지 않는다.

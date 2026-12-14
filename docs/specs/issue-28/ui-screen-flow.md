@@ -1,5 +1,8 @@
 # 화면 흐름과 XCUITest
 
+> 이슈 #28 당시의 설정 기반 전송 기록이다. 현재 앱 진입 정책은 [필수 이관 명세](../../product/flows/legacy-transfer/tech-spec.md)를 따른다.
+
+
 실제 SwiftUI 화면을 XCUITest가 눌러 이동하며 캡처한다. 아래 화면은 DEBUG 테스트 fixture로 생성한 것이며 Apple 로그인·HealthKit·서버 API의 실제 연동 성공을 의미하지 않는다. 기존 SwiftData 스키마와 사용자 파일은 변경하지 않는다.
 
 ## 화면 흐름

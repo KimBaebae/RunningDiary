@@ -22,7 +22,9 @@ struct AppFeatureTests {
 
         // When
         await store.send(.onAppear) {
-            // Then
+            $0.route = .migrating
+        }
+        await store.receive(\.migrationFinished) {
             $0.route = expectedRoute
         }
     }
@@ -44,11 +46,13 @@ struct AppFeatureTests {
     func loginSignedIn_routesToMain() async {
         // Given
         let expectedRoute = AppFeature.State.Route.main
-        let store = makeTestStore(hasValidSession: false)
+        let store = makeTestStore(hasValidSession: false, route: .login)
 
         // When
         await store.send(.login(.delegate(.signedIn))) {
-            // Then
+            $0.route = .migrating
+        }
+        await store.receive(\.migrationFinished) {
             $0.route = expectedRoute
         }
     }
@@ -56,12 +60,13 @@ struct AppFeatureTests {
     // MARK: - Helper
 
     private func makeTestStore(
-        hasValidSession: Bool
+        hasValidSession: Bool, route: AppFeature.State.Route = .loading
     ) -> TestStore<AppFeature.State, AppFeature.Action> {
-        TestStore(initialState: AppFeature.State()) {
+        TestStore(initialState: AppFeature.State(route: route)) {
             AppFeature()
         } withDependencies: {
             $0.tokenClient.hasValidSession = { hasValidSession }
+            $0.legacyMigrationClient.prepare = { 0 }
         }
     }
 }

@@ -9,7 +9,6 @@
 |------|------|------|-----------|------|
 | P1 | 일기 상세 화면(확장 HealthKit) 신규 구현 | ❌ | [06](./06-record-detail.md) | 데이터는 존재, UI만 신규 |
 | P1 | 주간 카드 요약화 + 상세 진입 배선 | ❌ | [02](./02-daily-detail.md)→[06](./06-record-detail.md) | to-be 방향 |
-| P2 | 로컬→원격 마이그레이션 파이프라인 + 로딩 화면 | ❌ | [07](./07-migration-loading.md) | 업로드 API·오케스트레이션 신규 |
 | P2 | 로그아웃/세션 만료 시 `.signedOut` 처리 | ❌ | [01](./01-login.md)/App | `AppFeature.swift:64-65` TODO |
 | P3 | 캘린더 sheet `presentationDetents` 버그 | 🚧 | [02](./02-daily-detail.md)/[03](./03-calendar.md) | `DailyDetailView.swift:56-57` |
 | P3 | baseURL 키 이원화 정리(`APIBaseURL`/`API_BASE_URL`) | 🧹 | [07](./07-migration-loading.md) | 서버 확장 선행 |
@@ -25,12 +24,6 @@
 - **선행 완료**: `WorkoutSeries`/`WorkoutSplit`/`routeData`/지표는 이미 `Diary`에 보관됨. Swift Charts 그래프 등 UI만 신규.
 - 함께: 주간 화면 `RunningRecordCard`를 요약으로 축소하고 카드 탭 → 상세 push 배선.
 - 참조: [06-record-detail.md](./06-record-detail.md)
-
-### P2 — 마이그레이션 파이프라인 + 로딩 화면 (신규)
-- 로컬 SwiftData → 서버 원격 DB 최초 업로드 + 진행률/재시도 로딩 화면.
-- **신규 필요**: 러닝 기록 업로드 `RequestAPI`(현재 `Endpoint`에 shoes만), 마이그레이션 오케스트레이션 Client/Feature, 완료 플래그, 진입 판정.
-- **재사용 가능**: `TokenClient`/`AuthClient`, `CoreNetwork`, 평탄화 로컬 스키마, `Diary.id` upsert 키.
-- 참조: [07-migration-loading.md](./07-migration-loading.md)
 
 ### P2 — 로그아웃/세션 만료 처리
 - `AppFeature`에 `.signedOut` delegate 수신 → `tokenClient.clear()` → `.login` 전환 경로 미구현.

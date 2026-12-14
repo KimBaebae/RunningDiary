@@ -4,15 +4,20 @@ import LegacyMigration
 import PersistencesService
 import SwiftData
 
-struct MigrationPreparation: Equatable, Sendable {
-    var accountID: String
-    var accountLabel: String
-    var count: Int
+/// One cohort per store installation and environment. Empty IDs denote completion.
+private struct LaunchMigrationCheckpoint: Codable {
+    var ids: Set<UUID>
+    var accountID: String?
+
+    func save(to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
 }
 
 @DependencyClient
 struct LegacyMigrationClient {
-    var prepare: @MainActor @Sendable () async throws -> MigrationPreparation
+    var prepare: @MainActor @Sendable () async throws -> Int
     var run:
         @MainActor @Sendable (@escaping @Sendable (MigrationProgress) async -> Void) async throws -> MigrationProgress
 }
@@ -21,7 +26,7 @@ extension LegacyMigrationClient: DependencyKey {
     static let liveValue = LegacyMigrationClient()
     static let testValue = LegacyMigrationClient()
     static let previewValue = LegacyMigrationClient(
-        prepare: { MigrationPreparation(accountID: "preview", accountLabel: "미리보기 계정", count: 3) },
+        prepare: { 3 },
         run: { _ in MigrationProgress(completed: 3, total: 3) }
     )
 
@@ -43,40 +48,61 @@ extension DependencyValues {
 final class LegacyMigrationSession {
     let modelContext: ModelContext
     let tokenClient: TokenClient
-    var prepared: (snapshots: [LegacyRecordSnapshot], account: MigrationAccount, token: String)?
+    var prepared: (snapshots: [LegacyRecordSnapshot], account: MigrationAccount, token: String, checkpointURL: URL)?
     var engine: MigrationEngine?
+    private let checkpointDirectory: URL?
+    private let remoteOverride: MigrationRemote?
 
-    init(modelContext: ModelContext, tokenClient: TokenClient) {
+    init(
+        modelContext: ModelContext, tokenClient: TokenClient,
+        checkpointDirectory: URL? = nil, remote: MigrationRemote? = nil
+    ) {
         self.modelContext = modelContext
         self.tokenClient = tokenClient
+        self.checkpointDirectory = checkpointDirectory
+        self.remoteOverride = remote
     }
 
-    /// 계정과 토큰을 확인하고 SwiftData 영속 값을 읽어 사용자 확인용 전송 대상을 고정한다.
-    /// 기록을 업로드하거나 원본을 변경하지 않으며, 준비 도중 토큰이 바뀌면 중단한다.
-    func prepare() async throws -> MigrationPreparation {
+    func prepare() async throws -> Int {
         prepared = nil
-        guard let token = tokenClient.accessToken(), !token.isEmpty else { throw MigrationError.signedOut }
         guard let url = URL(string: AppConfig.baseURL),
             url.scheme == "https", url.host != nil,
             url.query == nil, url.fragment == nil,
             url.path.isEmpty || url.path == "/"
         else { throw MigrationError.invalidURL }
-        let remote = MigrationRemote.live(baseURL: url)
+        let directory = try checkpointDirectory ?? FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        ).appendingPathComponent("LegacyMigration", isDirectory: true)
+        let checkpointURL = directory.appendingPathComponent("launch-" + ImportReceipt.hash(url.absoluteString) + ".json")
+        var checkpoint: LaunchMigrationCheckpoint
+        let records: [RunningRecordPersistenceModel]
+        if FileManager.default.fileExists(atPath: checkpointURL.path) {
+            checkpoint = try JSONDecoder().decode(LaunchMigrationCheckpoint.self, from: Data(contentsOf: checkpointURL))
+            guard !checkpoint.ids.isEmpty else { return 0 }
+            records = try modelContext.fetch(FetchDescriptor<RunningRecordPersistenceModel>()).filter {
+                checkpoint.ids.contains($0.id)
+            }
+            guard records.count == checkpoint.ids.count else { throw MigrationError.verificationFailed }
+        } else {
+            records = try modelContext.fetch(FetchDescriptor<RunningRecordPersistenceModel>())
+            checkpoint = LaunchMigrationCheckpoint(ids: Set(records.map(\.id)))
+            try checkpoint.save(to: checkpointURL)
+            guard !records.isEmpty else { return 0 }
+        }
+        guard let token = tokenClient.accessToken(), !token.isEmpty else { throw MigrationError.signedOut }
+        let remote = remoteOverride ?? MigrationRemote.live(baseURL: url)
         let account = try await remote.account(token)
         try Task.checkCancellation()
         guard tokenClient.accessToken() == token else { throw MigrationError.sessionChanged }
-        let snapshots = try modelContext.fetch(
-            FetchDescriptor<RunningRecordPersistenceModel>(sortBy: [SortDescriptor(\.date)])
-        ).map(Self.snapshot)
-        let directory = try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        ).appendingPathComponent("LegacyMigration", isDirectory: true)
+        if let owner = checkpoint.accountID, owner != account.id { throw MigrationError.sessionChanged }
+        checkpoint.accountID = account.id
+        try checkpoint.save(to: checkpointURL)
+        let snapshots = records.map(Self.snapshot)
         if engine == nil {
             engine = MigrationEngine(directory: directory, environment: url.absoluteString, remote: remote)
         }
-        prepared = (snapshots, account, token)
-        return MigrationPreparation(
-            accountID: account.id, accountLabel: account.email ?? account.id, count: snapshots.count)
+        prepared = (snapshots, account, token, checkpointURL)
+        return snapshots.count
     }
 
     /// 마지막으로 준비한 스냅샷을 전송한다. 준비가 없거나 인증 세션이 달라지면 실패한다.
@@ -87,6 +113,10 @@ final class LegacyMigrationSession {
             snapshots: prepared.snapshots, expectedAccountID: prepared.account.id,
             token: prepared.token, currentToken: tokenClient.accessToken, progress: progress
         )
+        guard tokenClient.accessToken() == prepared.token else { throw MigrationError.sessionChanged }
+        if result.failures == 0, result.completed == prepared.snapshots.count {
+            try LaunchMigrationCheckpoint(ids: [], accountID: prepared.account.id).save(to: prepared.checkpointURL)
+        }
         self.prepared = nil
         return result
     }

@@ -97,7 +97,7 @@ struct RunDiaryApp: App {
                     slow: arguments.contains("--ui-migration-slow")
                 )
                 $0.legacyMigrationClient = LegacyMigrationClient(
-                    prepare: { MigrationPreparation(accountID: "ui-test", accountLabel: "화면 테스트 계정", count: 3) },
+                    prepare: { arguments.contains("--ui-migration-slow") || arguments.contains("--ui-migration-failure") ? 3 : 0 },
                     run: { try await migration.run(progress: $0) }
                 )
             }
@@ -129,7 +129,7 @@ private final class UITestMigrationScenario {
     func run(progress: @escaping @Sendable (MigrationProgress) async -> Void) async throws -> MigrationProgress {
         attempt += 1
         await progress(MigrationProgress(completed: 1, total: 3))
-        if slow { try await Task.sleep(for: .seconds(30)) }
+        if slow { try await Task.sleep(for: .seconds(4)) }
         if failFirst && attempt == 1 {
             throw NSError(domain: "UITestMigration", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "테스트 연결이 끊겼어요. 다시 시도해 주세요."
