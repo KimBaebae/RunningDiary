@@ -96,6 +96,70 @@ struct LegacyMigrationFeatureTests {
         #expect(try container.mainContext.fetchCount(FetchDescriptor<RunningRecordPersistenceModel>()) == expectedCount)
     }
 
+    @Test("수동 전송 후 계정을 바꾸면 B로 전송하지 않고 미완료 기록만 A에서 재개한다", arguments: [false, true])
+    func manual_transfer_upgrade_preserves_owner(verified: Bool) async throws {
+        // Given: 구버전 엔진으로 A의 계정별 장부만 만든다
+        let container = try ModelContainer(for: RunningRecordPersistenceModel.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let record = makeModel()
+        let context = container.mainContext
+        context.insert(record)
+        try context.save()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let snapshot = LegacyMigrationSession.snapshot(record)
+        let receipt = try ImportReceipt(id: "fixture", recordId: snapshot.id, snapshotJSON: snapshot.json())
+        let uploads = LockIsolated<[String]>([])
+        func makeRemote(failRead: Bool = false) -> MigrationRemote {
+            MigrationRemote(account: { MigrationAccount(id: $0) }, put: { _, _, token in
+                uploads.withValue { $0.append(token) }
+                return receipt
+            }, get: { _, _ in
+                if failRead { throw URLError(.networkConnectionLost) }
+                return receipt
+            })
+        }
+        let old = MigrationEngine(directory: directory, environment: AppConfig.baseURL, remote: makeRemote(failRead: !verified))
+        func manualTransfer() async throws {
+            _ = try await old.run(snapshots: [snapshot], expectedAccountID: "A", token: "A", currentToken: { "A" }) { _ in }
+        }
+        if verified {
+            try await manualTransfer()
+            record.memo = "전송 후 로컬 편집"
+            try context.save()
+        } else {
+            await #expect(throws: URLError.self) { try await manualTransfer() }
+        }
+        uploads.withValue { $0.removeAll() }
+        func launch(_ account: String) async throws {
+            var token = TokenClient.testValue
+            token.accessToken = { account }
+            let session = LegacyMigrationSession(modelContext: context, tokenClient: token,
+                checkpointDirectory: directory, remote: makeRemote())
+            if try await session.prepare() > 0 {
+                let result = try await session.run { _ in }
+                #expect(result.failures == 0)
+            }
+        }
+
+        // When: 업데이트 후 B 세션으로 자동 전송 경로를 실행한다
+        if verified {
+            try await launch("B")
+        } else {
+            do {
+                try await launch("B")
+                Issue.record("B 계정의 전송 준비가 차단되어야 함")
+            } catch MigrationError.sessionChanged {}
+        }
+        // Then: B는 쓰지 않고, A도 검증을 끝낸 기록은 다시 쓰지 않는다
+        #expect(uploads.value.isEmpty)
+        try await launch("A")
+        try await launch("B")
+        let expectedUploads = verified ? [] : ["A"]
+        #expect(uploads.value == expectedUploads)
+        if verified { #expect(record.memo == "전송 후 로컬 편집") }
+    }
+
     @Test("SwiftData 원본의 알 수 없는 값과 부분 날씨를 가공 없이 내보낸다")
     func persisted_raw_fields_are_preserved() throws {
         let model = makeModel()

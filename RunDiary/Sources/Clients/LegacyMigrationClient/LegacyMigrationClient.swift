@@ -75,7 +75,7 @@ final class LegacyMigrationSession {
         ).appendingPathComponent("LegacyMigration", isDirectory: true)
         let checkpointURL = directory.appendingPathComponent("launch-" + ImportReceipt.hash(url.absoluteString) + ".json")
         var checkpoint: LaunchMigrationCheckpoint
-        let records: [RunningRecordPersistenceModel]
+        var records: [RunningRecordPersistenceModel]
         if FileManager.default.fileExists(atPath: checkpointURL.path) {
             checkpoint = try JSONDecoder().decode(LaunchMigrationCheckpoint.self, from: Data(contentsOf: checkpointURL))
             guard !checkpoint.ids.isEmpty else { return 0 }
@@ -86,7 +86,15 @@ final class LegacyMigrationSession {
         } else {
             records = try modelContext.fetch(FetchDescriptor<RunningRecordPersistenceModel>())
             checkpoint = LaunchMigrationCheckpoint(ids: Set(records.map(\.id)))
+        }
+        if checkpoint.accountID == nil {
+            let history = try MigrationEngine.manualTransferHistory(
+                for: checkpoint.ids, directory: directory, environment: url.absoluteString
+            )
+            checkpoint.accountID = history.owner
+            checkpoint.ids.subtract(history.verified)
             try checkpoint.save(to: checkpointURL)
+            records.removeAll { history.verified.contains($0.id) }
             guard !records.isEmpty else { return 0 }
         }
         guard let token = tokenClient.accessToken(), !token.isEmpty else { throw MigrationError.signedOut }
@@ -94,6 +102,9 @@ final class LegacyMigrationSession {
         let account = try await remote.account(token)
         try Task.checkCancellation()
         guard tokenClient.accessToken() == token else { throw MigrationError.sessionChanged }
+        // Another preparation may have bound the cohort while the account lookup was suspended.
+        checkpoint = try JSONDecoder().decode(LaunchMigrationCheckpoint.self, from: Data(contentsOf: checkpointURL))
+        guard !checkpoint.ids.isEmpty else { return 0 }
         if let owner = checkpoint.accountID, owner != account.id { throw MigrationError.sessionChanged }
         checkpoint.accountID = account.id
         try checkpoint.save(to: checkpointURL)
