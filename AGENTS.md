@@ -3,6 +3,7 @@
 Codex와 Claude Code 모두 이 문서와 `CONTRIBUTING.md`를 따른다.
 
 - 앱: SwiftUI, TCA, SwiftData, HealthKit. 기능은 `RunDiary/Sources/Features/`, 공유 코드는 `Dependencies/`에 있다.
+- 앱이 사용자에게 표시하는 문구는 모든 지원 언어에서 문장 끝에 마침표(`.`, `。`)를 붙이지 않는다. 여러 문장이면 줄바꿈하거나 한 문장으로 다듬는다. 예: `전송이 끝나면 일기가 열려요`
 - TCA는 State/Action 경계를 유지하고 Client 의존성을 mock으로 주입한다. Reducer 테스트는 TestStore, 테스트 설명은 한국어, `make*` 헬퍼와 명시적인 기대값을 사용한다.
 - 기존 SwiftData 스키마와 사용자 기록을 보존한다. 서버 DTO 매핑과 이관 체크포인트는 영속 모델과 분리한다.
 - 기능 개발: `.agents/skills/runningdiary-feature/SKILL.md`.
