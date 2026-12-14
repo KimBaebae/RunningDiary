@@ -90,43 +90,17 @@ struct RootView: View {
     }
 
     private var track: some View {
-        let ink = Color("blue_700")
-        let fraction = CGFloat(store.progress.completed) / CGFloat(max(1, store.progress.total))
-        let moving = !reduceMotion && store.migrationError == nil && store.progress.total > 0
-        return TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { timeline in
-            let time = moving ? timeline.date.timeIntervalSinceReferenceDate : 0
-            let start = (time / 2.8).truncatingRemainder(dividingBy: 1)
-            let end = start + min(1, max(0, fraction))
-            let stroke = StrokeStyle(lineWidth: 8, lineCap: .round)
-            ZStack {
-                ZStack {
-                    ForEach(0..<4) { lane in
-                        Capsule()
-                            .inset(by: CGFloat(lane) * 10)
-                            .stroke(ink.opacity(lane == 0 ? 0.24 : 0.13), lineWidth: 1.5)
-                    }
-                    if fraction > 0 {
-                        Capsule().trim(from: start, to: min(1, end))
-                            .stroke(Color("yellow_100"), style: stroke)
-                        if end > 1 {
-                            Capsule().trim(from: 0, to: end - 1)
-                                .stroke(Color("yellow_100"), style: stroke)
-                        }
-                    }
-                }
-                .rotationEffect(.degrees(-16))
-                if store.migrationError == nil {
-                    MigrationRunnerView(cycle: moving ? (time / 0.78).truncatingRemainder(dividingBy: 1) : 0.12)
-                        .frame(width: 100, height: 106)
-                } else {
-                    Image(systemName: "pause.fill")
-                        .font(.system(size: 46, weight: .medium))
-                }
+        Group {
+            if store.migrationError != nil {
+                Image("migration-paused").resizable()
+            } else if reduceMotion || store.progress.total == 0 {
+                Image("migration-still").resizable()
+            } else {
+                MigrationRunnerView()
             }
         }
-        .aspectRatio(1.85, contentMode: .fit)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 32)
+        .aspectRatio(522.0 / 360, contentMode: .fit)
+        .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
     }
 }
