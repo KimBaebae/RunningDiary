@@ -2,7 +2,7 @@ import XCTest
 
 @MainActor
 final class ScreenFlowTests: XCTestCase {
-    func testMainCalendarSettingsMigrationFlow() throws {
+    func testMainCalendarSettingsFlow() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
@@ -11,11 +11,8 @@ final class ScreenFlowTests: XCTestCase {
         tap(app.buttons["daily.calendar"], afterCapture: "01-main")
         tap(app.buttons["calendar.returnToDiary"], afterCapture: "02-calendar")
         tap(app.buttons["daily.settings"])
-        tap(app.buttons["settings.migrate"], afterCapture: "03-settings")
-        tap(app.buttons["기록 보내기"], afterCapture: "04-migration-confirm")
-        let result = app.staticTexts["기록 3개를 서버에서 확인했어요. 기기의 원본은 유지돼요."]
-        XCTAssertTrue(result.waitForExistence(timeout: 10))
-        capture("05-migration-complete")
+        XCTAssertTrue(app.navigationBars["설정"].waitForExistence(timeout: 10))
+        capture("03-settings")
     }
 
     func testMockLoginFlow() {
@@ -29,24 +26,22 @@ final class ScreenFlowTests: XCTestCase {
     func testMigrationFailureRetryFlow() {
         let app = makeApp(arguments: ["--ui-migration-failure"])
         defer { app.terminate() }
-        openMigration(app)
         XCTAssertTrue(app.staticTexts["테스트 연결이 끊겼어요. 다시 시도해 주세요."].waitForExistence(timeout: 10))
         capture("08-migration-failed")
-        tap(app.buttons["settings.migrate"])
-        tap(app.buttons["기록 보내기"], afterCapture: "09-migration-retry-confirm")
-        XCTAssertTrue(app.staticTexts["기록 3개를 서버에서 확인했어요. 기기의 원본은 유지돼요."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["daily.calendar"].exists)
+        tap(app.buttons["migration.retry"])
+        XCTAssertTrue(app.buttons["daily.calendar"].waitForExistence(timeout: 10))
         capture("10-migration-retry-complete")
     }
 
-    func testMigrationProgressCancelFlow() {
+    func testRequiredMigrationAtLaunch() {
         let app = makeApp(arguments: ["--ui-migration-slow"])
         defer { app.terminate() }
-        openMigration(app)
         XCTAssertTrue(app.staticTexts["1 / 3개 확인 완료"].waitForExistence(timeout: 10))
-        tap(app.buttons["migration.cancel"], afterCapture: "11-migration-progress")
-        XCTAssertTrue(app.staticTexts["전송을 중단했어요. 다시 시작하면 완료한 기록은 건너뛰어요."].waitForExistence(timeout: 10))
-        capture("12-migration-cancelled")
-        XCTAssertTrue(app.buttons["settings.migrate"].isEnabled)
+        XCTAssertFalse(app.buttons["daily.calendar"].exists)
+        capture("11-migration-progress")
+        XCTAssertTrue(app.buttons["daily.calendar"].waitForExistence(timeout: 10))
+        capture("05-migration-complete")
     }
 
     func testCreateDetailEditFlow() throws {
@@ -90,12 +85,6 @@ final class ScreenFlowTests: XCTestCase {
         app.launchArguments = ["--ui-testing", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"] + arguments
         app.launch()
         return app
-    }
-
-    private func openMigration(_ app: XCUIApplication) {
-        tap(app.buttons["daily.settings"])
-        tap(app.buttons["settings.migrate"])
-        tap(app.buttons["기록 보내기"])
     }
 
     private func tap(_ element: XCUIElement, afterCapture name: String? = nil) {

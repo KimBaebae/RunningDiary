@@ -71,7 +71,9 @@ attemptCount: Int        lastErrorCode: String?   nextRetryAt: Date?
 
 이유 둘. 동기화는 일지와 **다른 관심사**다. 그리고 `RunningRecordPersistenceModel`은 이미 V4에서 컬럼을 되돌린 이력이 있어 **더 흔들지 않는 편이 안전하다**([0001 결정 5](./0001-diary-request-contract.md)). 엔티티 추가는 lightweight migration이다.
 
-#### 6. 진행 UI는 전체 화면이 아니라 상단 플로팅 토스트다
+#### 6. 상단 플로팅 토스트 설계 (기존 기록 이관에는 대체됨)
+
+2026-12-10 기존 로컬 기록의 최초 이관은 앱 진입 전 필수 전송으로 결정했다. [현재 이관 명세](../product/flows/legacy-transfer/tech-spec.md). 아래는 당시 선택의 배경이다.
 
 ```
 ┌─────────────────────────────┐

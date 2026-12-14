@@ -100,6 +100,12 @@ struct MigrationEngineTests {
             snapshots: [snapshot], expectedAccountID: "b", token: "token", currentToken: { "token" }, progress: { _ in }
         )
         #expect(await server.putCount == 3)
+        #expect(throws: MigrationError.self) {
+            try MigrationEngine.manualTransferHistory(for: [snapshot.id], directory: directory, environment: "test")
+        }
+        let other = try MigrationEngine.manualTransferHistory(for: [snapshot.id], directory: directory, environment: "another")
+        #expect(other.owner == "b")
+        #expect(other.verified == [snapshot.id])
     }
 
     @Test("계정이 바뀌거나 로그아웃했으면 전송하지 않는다")

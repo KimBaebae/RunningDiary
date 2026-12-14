@@ -11,7 +11,7 @@
 ## 앱 개요
 - **한 줄 정의**: 러닝 일지와 컨디션을 기록·회고하는 iOS 앱. 정량 데이터(HealthKit)와 감성 회고(통증/주법/난이도/메모/날씨)를 결합한다.
 - **아키텍처**: TCA(The Composable Architecture). 각 Feature = `Core/`(Reducer: State·Action·Dependency) + `Views/`(SwiftUI).
-- **저장**: 현재 로컬 SwiftData 단일 테이블(`RunningRecordPersistenceModel`). 향후 서버 원격 DB로 이전 예정(→ [07-migration-loading](./07-migration-loading.md)).
+- **저장**: 현재 로컬 SwiftData 단일 테이블(`RunningRecordPersistenceModel`). 기존 기록은 앱 진입 시 서버에 전송(→ [07-migration-loading](./07-migration-loading.md)).
 - **통합**: HealthKit(거리/심박/케이던스/파워/경로/시계열), WeatherKit(날씨 자동 조회).
 - **테마**: 라이트 모드 고정(`Info.plist` `UIUserInterfaceStyle = Light`).
 - **최소 타깃**: iOS 18.0.
@@ -24,15 +24,16 @@
 RunDiaryApp (@main)
 └─ RootView / AppFeature.Route          ← 루트 라우팅(독립 UI 없음)
    ├─ .loading  → ProgressView          ← 세션 판정 중 임시 스피너(전용 스플래시 아님)
-   ├─ .login    → LoginView             ── delegate(.signedIn) ──▶ .main
+   ├─ .login    → LoginView             ── delegate(.signedIn) ──▶ .migrating
+   ├─ .migrating → 로컬 대상 확인·필수 전송 → 완료 후 .main
    └─ .main     → DailyDetailView        ← 메인 허브(주간 러닝 기록)
         ├─ @Presents createDiary → CreateDiaryView   (navigationDestination push, 7단계 위저드)
         ├─ @Presents calendar    → CalendarView      (sheet, 날짜 선택 → navigateToDiary)
         └─ @Presents settings    → SettingsView      (navigationDestination push)
 ```
 
-- **앱 시작**: `AppFeature.onAppear`에서 `tokenClient.hasValidSession()`으로 분기 → 세션 있으면 `.main`, 없으면 `.login`. (`AppFeature.swift:56-58`)
-- **로그인 성공**: `LoginFeature`가 `delegate(.signedIn)` 전송 → `AppFeature`가 `.main`으로 전환. (`AppFeature.swift:60-62`)
+- **앱 시작**: `AppFeature.onAppear`에서 `tokenClient.hasValidSession()`으로 분기 → 세션이 있으면 이관을 점검하고 없으면 로그인한다.
+- **로그인 성공**: `LoginFeature`가 `delegate(.signedIn)` 전송 → 이관 점검 후 메인으로 이동한다.
 - **메인 허브**: `DailyDetailFeature`가 3개 자식 화면을 `@Presents`로 보유하고 오케스트레이션. (`DailyDetailFeature.swift:26-28`, `.ifLet` `:266-274`)
 - **로그아웃/토큰 만료**: 🚧 미구현. `.signedOut` delegate 수신 → 토큰 clear → `.login` 전환 경로가 TODO 상태. (`AppFeature.swift:64-65`)
 
@@ -48,7 +49,7 @@ RunDiaryApp (@main)
 | 04 | 일기 작성 위저드 (7단계) | ✅ 구현 | [04-create-diary.md](./04-create-diary.md) |
 | 05 | 설정 | ✅ 구현 | [05-settings.md](./05-settings.md) |
 | 06 | 일기 상세 화면 (확장 HealthKit) | ❌ 신규/미래 | [06-record-detail.md](./06-record-detail.md) |
-| 07 | 마이그레이션 로딩 (로컬→원격) | ❌ 신규/미래 | [07-migration-loading.md](./07-migration-loading.md) |
+| 07 | 마이그레이션 로딩 (로컬→원격) | ✅ 구현 | [07-migration-loading.md](./07-migration-loading.md) |
 
 - 미구현·TODO 전체 집계: [backlog.md](./backlog.md)
 - Claude Design 전달용 디자인 브리프·프롬프트: [design-brief.md](./design-brief.md)
@@ -82,5 +83,5 @@ RunDiaryApp (@main)
 ## 문서 규칙
 - 각 화면 문서는 공통 템플릿(목적 / 진입·이탈 / 화면 구성(UI) / 기능·인터랙션 / 데이터 / 구현 상태)을 따른다.
 - 구현 상태 표기: ✅ 구현됨 · 🚧 부분/버그 · ❌ 미구현.
-- 신규(06/07) 문서는 구현이 없는 **설계안**이며 문서 상단에 이를 명시한다.
+- 신규(06) 문서는 구현이 없는 **설계안**이며 문서 상단에 이를 명시한다.
 - 이 문서 세트는 테스트 명세(`docs/specs/`)와 목적이 다르다. 여기는 제품/화면 명세, 저기는 명세-우선 테스트 재작성 산출물이다.

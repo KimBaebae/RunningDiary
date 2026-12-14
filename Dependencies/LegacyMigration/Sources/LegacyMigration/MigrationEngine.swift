@@ -37,6 +37,40 @@ public actor MigrationEngine {
         self.remote = remote
     }
 
+    /// 구버전의 계정별 장부를 읽어 이번 로컬 이관 대상의 소유자와 완료 기록을 복원한다.
+    public static func manualTransferHistory(
+        for ids: Set<UUID>, directory: URL, environment: String
+    ) throws -> (owner: String?, verified: Set<UUID>) {
+        guard !ids.isEmpty else { return (nil, []) }
+        var owner: String?
+        var verified = Set<UUID>()
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        } catch CocoaError.fileReadNoSuchFile {
+            return (nil, [])
+        }
+        for file in files where file.pathExtension == "json" && !file.lastPathComponent.hasPrefix("launch-") {
+            let ledger = try JSONDecoder().decode(Ledger.self, from: Data(contentsOf: file))
+            guard ledger.environment == environment else { continue }
+            guard file.lastPathComponent == ledgerFilename(environment, ledger.accountID) else {
+                throw MigrationError.verificationFailed
+            }
+            for (key, entry) in ledger.entries {
+                guard let id = UUID(uuidString: key) else { throw MigrationError.verificationFailed }
+                guard ids.contains(id) else { continue }
+                guard owner == nil || owner == ledger.accountID else { throw MigrationError.verificationFailed }
+                owner = ledger.accountID
+                if entry.verified { verified.insert(id) }
+            }
+        }
+        return (owner, verified)
+    }
+
+    private static func ledgerFilename(_ environment: String, _ account: String) -> String {
+        ImportReceipt.hash(environment + "|" + account) + ".json"
+    }
+
     /// 준비한 스냅샷을 순차 전송하고 PUT 응답과 후속 GET 원문을 모두 검증한다.
     ///
     /// 같은 원문으로 검증 완료된 기록은 체크포인트에서 건너뛰며 로컬 원본은 수정하지 않는다.
@@ -57,7 +91,7 @@ public actor MigrationEngine {
         try checkSession(token, currentToken)
         let account = try await remote.account(token)
         guard account.id == expectedAccountID else { throw MigrationError.sessionChanged }
-        let url = directory.appendingPathComponent(ImportReceipt.hash(environment + "|" + account.id) + ".json")
+        let url = directory.appendingPathComponent(Self.ledgerFilename(environment, account.id))
         var ledger = try load(url: url, accountID: account.id)
         var result = MigrationProgress(total: snapshots.count)
         for snapshot in snapshots {
