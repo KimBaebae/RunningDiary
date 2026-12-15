@@ -1,0 +1,45 @@
+name: Solo PR approval
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Reviewed PR number
+        required: true
+        type: string
+      head:
+        description: Reviewed head SHA
+        required: true
+        type: string
+      base:
+        description: Reviewed main SHA
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+  statuses: read
+  actions: read
+
+concurrency:
+  group: solo-review-${{ inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    if: github.repository == 'KimBaebae/RunningDiary' && github.ref == 'refs/heads/main' && github.actor == 'khyeji98' && github.triggering_actor == 'khyeji98'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check reviewed revision and approve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head }}
+          BASE_SHA: ${{ inputs.base }}
+        run: python3 Scripts/solo_review.py approve "$PR_NUMBER" "$HEAD_SHA" "$BASE_SHA"
