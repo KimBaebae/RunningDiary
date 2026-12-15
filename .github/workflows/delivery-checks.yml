@@ -3,10 +3,10 @@ name: Delivery policy checks
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/**', 'Scripts/*delivery*', 'fastlane/**', '.agents/skills/**', 'docs/engineering/delivery.md']
+    paths: ['.github/workflows/**', 'Scripts/*delivery*', 'Scripts/*solo_review.py', 'fastlane/**', '.agents/skills/**', 'docs/engineering/delivery.md']
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
-    paths: ['.github/workflows/**', 'Scripts/*delivery*', 'fastlane/**', '.agents/skills/**', 'docs/engineering/delivery.md']
+    paths: ['.github/workflows/**', 'Scripts/*delivery*', 'Scripts/*solo_review.py', 'fastlane/**', '.agents/skills/**', 'docs/engineering/delivery.md']
 
 permissions:
   contents: read
@@ -28,5 +28,7 @@ jobs:
           ruby -c fastlane/Fastfile
       - name: Test candidate and build identity guards
         run: python3 -m unittest discover -s Scripts -p 'test_verify_delivery.py' -v
+      - name: Test solo PR approval and merge guards
+        run: python3 -m unittest discover -s Scripts -p test_solo_review.py -v
       - name: Verify existing-build submission without Apple access
         run: ruby Scripts/test_delivery_lanes.rb
