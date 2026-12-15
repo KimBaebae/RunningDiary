@@ -45,14 +45,32 @@ def check_ci(files, checks):
         if (path.startswith(DELIVERY) or path == "docs/engineering/delivery.md"
                 or fnmatchcase(path, "Scripts/*delivery*") or fnmatchcase(path, "Scripts/*solo_review.py")):
             required.add("delivery-checks")
+    passed = set()
     for check in checks:
         if check.get("__typename") == "CheckRun":
             require(check["status"] == "COMPLETED" and check["conclusion"] == "SUCCESS", "Check not green")
-            require(check["detailsUrl"].startswith(f"https://github.com/{REPO}/actions/runs/") or check["name"] not in required, "Unexpected CI source")
-            required.discard(check["name"])
+            if check["name"] in required:
+                require((check.get("detailsUrl") or "").startswith(f"https://github.com/{REPO}/actions/runs/"),
+                        "Unexpected CI source")
+                passed.add(check["name"])
         else:
             require(check.get("state") == "SUCCESS", "Status not green")
-    require(not required, f"Missing CI: {sorted(required)}")
+    require(required <= passed, f"Missing CI: {sorted(required - passed)}")
+
+
+def review_edit_times(reviews):
+    ids = [r["node_id"] for r in reviews]
+    edits = {}
+    for start in range(0, len(ids), 100):
+        batch = ids[start:start + 100]
+        args = [arg for node_id in batch for arg in ("-F", f"ids[]={node_id}")]
+        nodes = gh("api", "graphql", "-f", """query=query($ids:[ID!]!){
+          nodes(ids:$ids){... on PullRequestReview{id lastEditedAt}}
+        }""", *args)["data"]["nodes"]
+        found = {n["id"]: n["lastEditedAt"] for n in nodes if n and "id" in n}
+        require(found.keys() == set(batch), "Incomplete review metadata")
+        edits.update(found)
+    return edits
 
 
 def run(mode, number, head, base):
@@ -94,10 +112,13 @@ def run(mode, number, head, base):
         if r["state"] in {"CHANGES_REQUESTED", "APPROVED"}:
             decisions[r["user"]["login"]] = r["state"]
     require("CHANGES_REQUESTED" not in decisions.values(), "Outstanding change request")
-    for item in comments + reviews:
+    edits = review_edit_times(reviews)
+    feedback = [(c, c.get("updated_at") or "") for c in comments]
+    feedback.extend((r, max(r.get("submitted_at") or "", edits[r["node_id"]] or "")) for r in reviews)
+    for item, timestamp in feedback:
         if item.get("id") == (bot or {}).get("id") or (item.get("body") or "").strip() == command:
             continue
-        require((item.get("updated_at") or item.get("submitted_at") or "") <= review["created_at"], "New feedback requires review")
+        require(timestamp <= review["created_at"], "New feedback requires review")
     check_pr(gh("api", f"repos/{REPO}/{path}"), head, base)
     if mode == "approve":
         require(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("GITHUB_SHA") == base, "Trusted main only")
